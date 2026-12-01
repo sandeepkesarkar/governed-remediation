@@ -7,6 +7,8 @@
 #  4. An uncommitted body edit counts too.
 #  5. No base commit: exit 2, and the message says nothing was checked.
 #  6. A header-only edit: exit 0.
+#  7. Same-day edit of a doc with a Version row: body edit alone exits 1 (file named); the same edit with only the
+#     Version row bumped (Date untouched) exits 0. This is the convention for specs/*.md and docs/ENVIRONMENT.md.
 set -u
 cd "$(dirname "$0")/.."
 SCRIPT=$PWD/scripts/check-doc-headers.sh
@@ -20,6 +22,7 @@ rm -rf "$R"; mkdir -p "$R/docs" "$R/specs"
 g() { git -C "$R" -c user.name=t -c user.email=t@example.invalid "$@"; }
 g init -q -b main
 printf '# Plan\n\n| | |\n|---|---|\n| Version | 0.1 |\n| Date | 2026-11-01 |\n\nbody one\nbody two\n' > "$R/docs/PLAN.md"
+printf '# Spec\n\n| | |\n|---|---|\n| Version | v1 |\n| Date | 2026-12-01 |\n\nspec body\n' > "$R/specs/s.md"
 printf '# Read me\n\nbody\n' > "$R/README.md"
 g add -A; g commit -q -m base
 g checkout -q -b work
@@ -49,5 +52,14 @@ g checkout -q main; g checkout -q -b work2
 sed 's/| Date | 2026-11-01 |/| Date | 2026-12-01 |/' "$R/docs/PLAN.md" > "$R/p" && mv "$R/p" "$R/docs/PLAN.md"
 run; rc=$?
 [ "$rc" -eq 0 ] && check ok "a header-only edit exits 0" || check bad "a header-only edit exits 0 (got $rc)"
+
+g checkout -q main; g checkout -q -b work3
+sed 's/spec body/spec body, corrected/' "$R/specs/s.md" > "$R/p" && mv "$R/p" "$R/specs/s.md"
+run; rc=$?
+[ "$rc" -eq 1 ] && grep -q "specs/s.md" "$LOG" && check ok "same-day body edit, Version and Date untouched: exits 1, file named" || check bad "same-day body edit exits 1 (got $rc)"
+sed 's/| Version | v1 |/| Version | v2 |/' "$R/specs/s.md" > "$R/p" && mv "$R/p" "$R/specs/s.md"
+grep -q '| Date | 2026-12-01 |' "$R/specs/s.md" && check ok "the Date row is still untouched" || check bad "the Date row is still untouched"
+run; rc=$?
+[ "$rc" -eq 0 ] && check ok "same-day body edit with only the Version row bumped exits 0" || check bad "Version-only bump exits 0 (got $rc)"
 
 exit "$fail"
