@@ -9,13 +9,13 @@ flowchart TD
   N4["4. Fix<br/>OpenHands fixer agent"]
   N5["5. Review and verify<br/>Reviewer agents and Jenkins"]
   N6["6. Approve and merge<br/>Human only"]
-  N7["7. Deploy<br/>Jenkins, to production"]
-  N8["8. Confirm<br/>Exploit fails, scan is clean"]
-  N9["9. Issue closes<br/>GitHub, when a merged PR body has a closing keyword<br/>Not a controlled step: known risk, no check yet"]
+  N7["7. Deploy<br/>Today: make deploy, a script run by hand<br/>Jenkins is planned (from M3)"]
+  N8["8. Confirm<br/>Same command: exploit fails, scan is clean"]
+  N9["9. Issue closes<br/>make deploy closes it after a passed confirm<br/>Known risk: a closing keyword in a merged PR body<br/>closes it earlier, no check yet"]
   MEM[("Memory ledger and cross-reference comments<br/>Decisions from collaborators only<br/>planned (M4)")]
   HUM["Human makes every dismissal"]
 
-  START --> N1 --> N2 --> N3 --> N4 --> N5 --> N6 --> N7 --> N8 --> N9
+  START --> N1 --> N2 --> N3 --> N4 --> N5 --> N6 -->|started by hand| N7 --> N8 --> N9
   N9 -->|next scan| N1
   N2 -.->|match to an earlier ticket| MEM
   MEM -.->|evidence only| N3

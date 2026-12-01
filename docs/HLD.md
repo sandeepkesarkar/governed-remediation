@@ -5,7 +5,7 @@
 | Version | 0.13 (draft for review) |
 | Date | 2026-11-18 |
 | Owner | Sandeep Kesarkar |
-| Status | Design agreed in brainstorm, now partly built (as of 2026-11-25). M0 is nearly done (only the model-key spending limit, M0-6, is open). The non-fixer spikes of M1 are done. M2 has shipped the ticket, exploit, fix, and verify steps. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). Deploy and confirm (M2-10) is next. Everything after M2 is still design. The living detail is in `docs/PLAN.md`. |
+| Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2 has shipped the ticket, exploit, fix, and verify steps. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm script (M2-10) is built and its dry run passed; the live swap has not been run. Everything after M2 is still design. The living detail is in `docs/PLAN.md`. |
 
 This document is the basis for later development. Each numbered design section is meant to become one or more specs (for example in SpecKit). Items marked **(assumption)** or **(unverified)** must be settled by the spikes in `docs/PLAN.md` before the specs that depend on them are written.
 
@@ -47,11 +47,11 @@ This section has five diagrams: the steps as a continuous loop, the local archit
 
 ### The loop at a glance
 
-The steps only. Nobody starts each step by hand: every step is started by the one before it, and the last step feeds the first, so the workflow keeps running for as long as a session is up.
+The steps only. In the target design (planned, M3 onward), nobody starts each step by hand: every step is started by the one before it, and the last step feeds the first, so the workflow keeps running for as long as a session is up. Today every step is started by hand, deploy included (`make deploy`, M2-10).
 
 ![The Governed-Remediation workflow as a loop of nine steps, with the planned triage step and memory ledger dashed](images/workflow-loop.svg)
 
-What keeps each step running:
+What keeps each step running in the target design (planned):
 
 | Step | Started by | Runs on |
 |---|---|---|
@@ -161,7 +161,7 @@ The loop in words:
 
 ### End-to-end workflow
 
-The six stages, with every decision point and every route to a human.
+The six stages, with every decision point and every route to a human. This is the target design (planned). In the current build a merge deploys nothing: a person runs `make deploy CONFIRM_SWAP=yes` (M2-10), which has no Jenkins, rolling replace or rollback.
 
 ```mermaid
 flowchart TD
@@ -247,7 +247,7 @@ flowchart TD
 
 ### One fix, step by step
 
-Who does what, in order, for a single finding that the fixer handles successfully.
+Who does what, in order, for a single finding that the fixer handles successfully. This is the target design: the Jenkins steps are planned (from M3). In the current build, deploy and confirm are one script run by hand (`make deploy`, M2-10).
 
 ```mermaid
 sequenceDiagram
@@ -281,10 +281,10 @@ sequenceDiagram
   J->>P: Deploy the merge with rolling replace
   J->>P: Run exploit scripts and live scan again
   J->>S: Store results
-  Note over G: The issue closes when a merged PR body has a closing keyword, not when a step decides it
+  Note over G: Today a merged PR body with a closing keyword closes the issue before deploy (known risk)
 ```
 
-**How an issue closes today.** No agent in this system closes an issue on purpose. GitHub closes an issue the moment a merged pull request body mentions a closing keyword for it, even when the text only quotes or describes something else. The fix pull request carries `Closes #N`, so the issue closes at merge, before deploy and confirm have run. This has already happened: issue #3 closed a full day before its fix was verified or merged, because PR #14's body quoted PR #13's text (recorded in `docs/PLAN.md`, M0-14). The rule "no closing keywords in PR text unless the PR is meant to close that issue" is a written convention only. No check enforces it. This is a known, open risk, not a controlled step. The planned `fixed-verified` close in the design below is not built.
+**How an issue closes today.** There are two routes. The controlled one is `make deploy` (M2-10): after the swap, and only if the exploit fails and the finding is gone, it posts an evidence comment and closes the issue. The live swap has not been run yet. The uncontrolled one is GitHub itself, which closes an issue the moment a merged pull request body mentions a closing keyword for it, even when the text only quotes or describes something else. The fix pull request carries `Closes #N`, so a fix merge closes its issue before deploy and confirm have run; the deploy step then records its evidence and says the issue was already closed. This has already happened: issue #3 closed a full day before its fix was verified or merged, because PR #14's body quoted PR #13's text (recorded in `docs/PLAN.md`, M0-14), and it was reopened (M0-17). The rule "no closing keywords in PR text unless the PR is meant to close that issue" is a written convention only. No check enforces it. This is a known, open risk. The `fixed-verified` label in the design below is not built.
 
 ## 4. Components
 

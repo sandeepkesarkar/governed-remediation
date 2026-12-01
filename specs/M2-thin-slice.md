@@ -27,7 +27,7 @@ Each step is a command. A failed step stops the run and prints why. Nothing late
 | 5 | **fix** (M2-7) | The finding and a throwaway copy of `app/` only | A branch with a fix and a regression test, and a pull request linked to the issue | The agent fails, or the tests fail. No pull request. A comment on the ticket says so. |
 | 6 | **verify** (M2-8) | The pull request branch | An evidence comment: tests pass, finding gone, attack fails | Any proof fails. The comment says which, and the pull request stays unmergeable by the human's choice. |
 | 7 | **human merge** (M2-9) | The pull request and the evidence comment | A merge to `main` by the owner | None. The owner can close the pull request instead. |
-| 8 | **deploy** (M2-10) | `main` | The container rebuilt and replaced | The health check fails. Keep the previous container. |
+| 8 | **deploy** (M2-10) | `main`, and the owner's confirmation for this run | A new image, checked in a throwaway container, then the container replaced | A check on the throwaway fails: no swap, the previous container is kept. The new app fails after the old one is removed: stop and report. No rollback (decided 2026-12-01). |
 | 9 | **confirm** (M2-10) | The new container | Exploit fails, scan clean, issue closed | The attack still works or the finding is still there. The issue stays open. |
 
 Safety rules apply to every step: containers only, loopback only, the fixer's copy holds `app/` and nothing else, no host credentials in any container.
@@ -70,7 +70,7 @@ Comments written by our scripts start with a hidden marker line (`<!-- gr:verdic
 | ticket | `GITHUB_TOKEN`: Issues read and write, Metadata read (M0-9). |
 | fix | The Anthropic key. **Paid.** `GITHUB_FIX_TOKEN` to open the pull request: Contents and Pull requests write, this repo only. |
 | verify | `GITHUB_VERIFY_TOKEN`: Issues and Pull requests write, no Contents. It posts the evidence comment on the pull request and a short summary on the issue. Uses no model (section 7, decision 2). |
-| deploy, confirm | Not built yet. Their needs are set when M2-10 starts. |
+| deploy, confirm | `GITHUB_TOKEN` (Issues read and write), only for the swap: it comments on the issue and closes it. The dry run needs no token. No model. The live swap needs the owner's go-ahead each time. |
 
 Three GitHub tokens, each with one job. `docs/ENVIRONMENT.md` has the table and how each is made.
 
@@ -85,7 +85,8 @@ Tests come first. Our own code needs at least 90% coverage. `app/` and `spikes/`
 - **Ticket body:** contains severity, CWE, rule IDs and the link. A test fails if the body contains the rule message text from the sample SARIF. Both labelled sections are present.
 - **Ticket step:** runs against a **fake GitHub client**. A second run creates no duplicate. A GitHub error creates nothing.
 - **Step runner:** each step's failure case stops the run with a non-zero exit.
-- **Not unit tested:** the container steps (up, exploit, deploy). Their check is the "done when" in the plan, run on the Mac.
+- **Not unit tested:** the container steps (up, exploit). Their check is the "done when" in the plan, run on the Mac.
+- **Deploy and confirm (M2-10):** the close decision is unit tested with a fake GitHub client. The script's flags, refusal and order of calls are tested with fake commands (`make test-deploy`). The live swap is checked by the plan's "done when".
 - **First real run:** needs the token from M0-9, and is the proof for M2-5.
 
 ## 7. Decisions (owner, 2026-11-18)

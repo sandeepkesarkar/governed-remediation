@@ -34,8 +34,9 @@ flowchart LR
   CMD -->|fix| FIX --> PR
   FIX -.-> MODEL
   PR -->|verify| PRB
+  CMD -->|deploy| PROD
   PR --> H -->|merge| MAIN
-  MAIN -->|deploy| PROD
+  MAIN -->|source of the build| PROD
   DESK -.-> FIX
   JEN -.->|replaces the verify and deploy scripts| PRB
   ISS -.-> TRI
