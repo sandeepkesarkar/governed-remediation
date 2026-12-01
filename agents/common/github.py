@@ -126,6 +126,14 @@ class GitHubClient:
     def update_issue(self, number, body):
         return self._checked("PATCH", f"/repos/{self.repo}/issues/{int(number)}", {"body": body})
 
+    def close_issue(self, number):
+        """Close an issue as completed (the deploy step, M2-10). Fails if GitHub does not report it closed."""
+        data = self._checked("PATCH", f"/repos/{self.repo}/issues/{int(number)}",
+                             {"state": "closed", "state_reason": "completed"})
+        if not isinstance(data, dict) or data.get("state") != "closed":
+            raise GitHubError("GitHub did not report the issue as closed")
+        return data
+
     # ---- the fix step: read an issue, make one commit on a new branch, open a pull request ----
 
     def get_issue(self, number):

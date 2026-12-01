@@ -5,7 +5,7 @@ FILTER      := label=$(LABEL_KEY)=$(LABEL_VALUE)
 # Images pulled from a registry carry no label. They are listed here and removed by name.
 PULLED      := spikes/pulled-images.txt
 
-.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify
+.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify deploy deploy-dry-run test-deploy
 
 help:
 	@echo "make list       Show everything labelled $(LABEL_KEY)=$(LABEL_VALUE)"
@@ -28,6 +28,9 @@ help:
 	@echo "make fix-publish-saved  Publish the run saved in out/fix (no model call). Checks the saved run first"
 	@echo "make test-isolation  Test the isolation check of the fix step (starts small containers, some built to fail)"
 	@echo "make verify    Step verify (no model call): evidence for a fix pull request (PR=13), posted as one comment on it"
+	@echo "make deploy-dry-run  Step deploy without the swap: build main, check a throwaway (health, scan, exploit)"
+	@echo "make deploy     Step deploy and confirm: refuses unless CONFIRM_SWAP=yes. Then REPLACES the live app, re-checks it, closes issue 3"
+	@echo "make test-deploy     Test the deploy script with fakes (no container, no network)"
 	@echo "make test       Run the Python tests with coverage (at least 90 percent)"
 	@echo "make scan-secrets  Secrets scan of the tracked files (gitleaks, path allowlist in .gitleaks.toml)"
 	@echo "make test-scan  Test the failure cases of the scan step (runs Semgrep three times)"
@@ -164,3 +167,16 @@ fix-publish-saved:
 PR ?= 13
 verify:
 	@scripts/verify.sh $(PR)
+
+# Step "deploy and confirm" (specs/M2-thin-slice.md, plan M2-10). NO model call. The swap replaces the live app and
+# needs the owner's go-ahead each time. make cannot pass an option like --confirm-swap through, so the confirmation is
+# CONFIRM_SWAP=yes, and it counts only when typed on the command line, never from the environment.
+deploy:
+	@scripts/deploy.sh $(if $(filter command line,$(origin CONFIRM_SWAP)),$(if $(filter yes,$(CONFIRM_SWAP)),--confirm-swap))
+
+# Builds main and checks a throwaway container. Never touches the live app and sends nothing to GitHub.
+deploy-dry-run:
+	@scripts/deploy.sh --dry-run
+
+test-deploy:
+	@tests/deploy-test.sh
