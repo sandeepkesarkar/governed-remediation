@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.13 (draft for review) |
-| Date | 2026-11-18 |
+| Version | 0.14 (working design: built through M2, later milestones draft) |
+| Date | 2026-12-01 |
 | Owner | Sandeep Kesarkar |
 | Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. The living detail is in `docs/PLAN.md`. |
 
