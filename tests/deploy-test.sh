@@ -142,6 +142,13 @@ t "the close comes after the live checks" before 'confirm check .*--stage live' 
   && check ok "health settings from the shell cannot weaken the swap" || check bad "health settings from the shell cannot weaken the swap"
 run no-live --confirm-swap; t "with no running app the new one is simply started" [ $rc -eq 0 ] && t "  (nothing to remove)" not called '^docker stop gr-juice-shop'
 
+# ---- a network belongs to one py() call (the real script, from the login check on the throwaway to the close) ----
+for mode in --dry-run --confirm-swap; do
+  run "" $mode
+  t "$mode: the login check runs on the throwaway network" called '^docker run .*--network gr-deploy-net .*login_check'
+  t "$mode: no later Python call asks for a network" [ "$(grep '^docker run .*python -m' "$LOG" | grep -c -e '--network')" = 1 ]
+done
+
 # ---- anything wrong before the swap leaves the live app alone ----
 for f in preflight build check-dry; do
   run $f --confirm-swap; t "'$f' failing exits 1" [ $rc -eq 1 ]

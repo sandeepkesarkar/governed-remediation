@@ -56,7 +56,7 @@ esac
 . scan/semgrep.conf
 # Settings that the step scripts read from the environment. None may weaken or redirect a check here.
 unset SCAN_APP SCAN_OUT_DIR SCAN_OUTPUT_FILE SCAN_NO_EXPECT SCAN_RULESETS SCAN_EXPECT_FILE SCAN_EXPECT_CWE \
-  EXPLOIT_NETWORK EXPLOIT_APP UP_TIMEOUT UP_EXPECT_VERSION
+  EXPLOIT_NETWORK EXPLOIT_APP UP_TIMEOUT UP_EXPECT_VERSION PYNET
 PY_IMAGE=${PY_IMAGE:-$(sed -n 's/^PY_IMAGE="\(.*\)"$/\1/p' scan/python.conf)}
 LABEL='project=governed-remediation'
 ISSUE=3
@@ -87,8 +87,11 @@ trap cleanup EXIT
 trap 'if [ "$OLD_REMOVED" = 1 ]; then echo "deploy: interrupted after the old container was removed. Check it with: make list" >&2; fi; exit 1' INT TERM
 
 # Our own Python tooling runs in the pinned container.
-py() {   # no token. PYNET puts it on one network (the login check must reach the throwaway app).
-  docker run --rm --label "$LABEL" ${PYNET:+--network "$PYNET"} -e PYTHONDONTWRITEBYTECODE=1 \
+py() {   # no token. "--net NAME" as the first two arguments puts this one call on that network (the login check
+         # must reach the throwaway app). Not a variable: in sh, one set in front of a function call can stay set.
+  _net=""
+  if [ "${1:-}" = --net ]; then _net=$2; shift 2; fi
+  docker run --rm --label "$LABEL" ${_net:+--network "$_net"} -e PYTHONDONTWRITEBYTECODE=1 \
     -v "$PWD/agents:/repo/agents:ro" -v "$PWD/$D:/repo/$D" -w /repo "$PY_IMAGE" python -m "$@"
 }
 pyt() {  # with the GitHub token, by name only
@@ -137,7 +140,7 @@ docker network create --internal --label "$LABEL" "$NET" >/dev/null || die "cann
 docker run -d --name "$APPC" --label "$LABEL" --network "$NET" --network-alias juice-shop-prod \
   --cap-drop ALL --security-opt no-new-privileges --memory 1g --pids-limit 512 "$CANDIDATE" >/dev/null \
   || die "cannot start the throwaway app"
-PYNET="$NET" py agents.verify_agent.login_check --out "$D/dry-login.json" --wait 120
+py --net "$NET" agents.verify_agent.login_check --out "$D/dry-login.json" --wait 120
 echo $? > "$D/dry-login.rc"
 say "scanning main's app/ (same Semgrep step as make scan)"
 scan_main dry
