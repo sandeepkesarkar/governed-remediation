@@ -3,10 +3,11 @@
 | | |
 |---|---|
 | Task | M2-1 |
+| Version | v2 |
 | Date | 2026-12-01 |
 | Status | Decisions recorded 2026-11-18. Ticket-step decisions added 2026-11-23. Deploy and confirm changed 2026-12-01 (live, no rollback). |
 | Design | `docs/HLD.md` sections 6, 8 and 9 |
-| Plan | `docs/PLAN.md`, tasks M2-2 to M2-11, and the cutover M2-4b |
+| Plan | `docs/PLAN.md`, tasks M2-2 to M2-14, and the cutover M2-4b |
 
 ## 1. Scope
 

@@ -69,7 +69,7 @@ If a rule here conflicts with a request, stop and ask the owner.
 
 - This is a demo. Never describe it as a client deployment or as past performance.
 - Plain language, short sentences.
-- When you edit a document that has a Version, Date or "last updated" header, update that header in the same commit. `make check-doc-headers` checks `docs/PLAN.md`, `docs/HLD.md`, `docs/ENVIRONMENT.md` and `specs/*.md`.
+- When you edit a document that has a Version, Date or "last updated" header, update that header in the same commit. If the header has no separate version number (`specs/*.md`, `docs/ENVIRONMENT.md`), bump its version marker on every edit, including a second edit on the same day when the date does not change. `docs/PLAN.md` and `docs/HLD.md` already have a version number for this. `make check-doc-headers` checks `docs/PLAN.md`, `docs/HLD.md`, `docs/ENVIRONMENT.md` and `specs/*.md`.
 
 ## End of every session
 
