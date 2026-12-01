@@ -12,7 +12,7 @@ The vulnerable app is [OWASP Juice Shop](https://github.com/juice-shop/juice-sho
 |---|---|---|
 | M0 | Setup: repo, rules, plan, container safety baseline, public-readiness checks | Done |
 | M1 | Local spikes: app in Docker, scanners, exploit, similarity match | Done |
-| M2 | Local thin slice: one finding through the whole loop on one Mac | Mostly done. Ticket, exploit, fix (three paid OpenHands runs, $0.3453 in total), verify, and the human merge of fix pull request #13 (M2-9) are done. The deploy and confirm script (M2-10) is built and its dry run passed. The live swap has not been run. |
+| M2 | Local thin slice: one finding through the whole loop on one Mac | Done. Ticket, exploit, fix (three paid OpenHands runs, $0.3453 in total), verify, the human merge of fix pull request #13, and deploy and confirm are done. The deploy step (M2-10) ran live on 2026-12-01 and closed issue #3 after its checks passed. |
 | M3 to M7 | Real parts in the loop, strengthen, AWS hosting, governance, CloudBees CI | Planned |
 
 The task list and its status are in [`docs/PLAN.md`](docs/PLAN.md).
