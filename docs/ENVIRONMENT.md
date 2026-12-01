@@ -124,11 +124,17 @@ The container joins `exploit-net` (`compose.yaml`), a second network that `juice
 
 The script refuses to target anything but the app's own compose service name (`juice-shop-prod`), checked before any request is sent. `agents/` is mounted read-only, `out/` read-write (this step writes its result file; the ticket step only reads).
 
+## Deploy and confirm step
+
+`make deploy-dry-run` and `make deploy CONFIRM_SWAP=yes` (M2-10, `scripts/deploy.sh`). No model call. Uses only images already pinned above, so **no new library or image is pinned**. Both build `origin/main`'s `app/` into `governed-remediation/juice-shop:deploy-candidate` and check it in the throwaway container `gr-deploy-app` on the `internal` network `gr-deploy-net` (no published port). The throwaway, the network and the candidate tag are removed on exit.
+
+The second command then replaces `gr-juice-shop` (the candidate takes the `v20.0.0-local` tag and `scripts/up.sh` starts it), re-checks it, and only then uses `GITHUB_TOKEN`'s Issues scope to comment on issue 3 and close it. It needs the owner's go-ahead each time. `make deploy` without `CONFIRM_SWAP=yes` on the command line refuses and touches nothing. There is no rollback. `make` cannot pass `--confirm-swap` itself, so the script takes that flag and the Makefile maps `CONFIRM_SWAP=yes` to it. Test with `make test-deploy` (fakes only).
+
 ## Tokens
 
 | Variable | Used by | Scope | Where it goes |
 |---|---|---|---|
-| `GITHUB_TOKEN` | Ticket step. The fix step reads one issue with it. | Fine-grained, this repository only: Issues read and write, Metadata read. 30-day expiry (M0-9). | A one-off python container. |
+| `GITHUB_TOKEN` | Ticket step. The fix step reads one issue with it. The deploy step's swap comments on the issue and closes it. | Fine-grained, this repository only: Issues read and write, Metadata read. 30-day expiry (M0-9). | A one-off python container. |
 | `GITHUB_FIX_TOKEN` | The publish script of the fix step only | Fine-grained, this repository only: Contents read and write, Pull requests read and write, Metadata read. 30-day expiry. Created for M2-7. | A one-off python container that runs `agents.fixer_agent.publish`. **Never** the OpenHands sandbox or the client container. `scripts/fix.sh` inspects both containers and stops if any credential variable, or the value of any token, is there. |
 | `GITHUB_VERIFY_TOKEN` | The verify step only (`scripts/verify.sh`) | Fine-grained, this repository only: Issues read and write, Pull requests read and write, Metadata read. **No Contents.** 30-day expiry. Created for M2-8. | A one-off python container that runs `agents.verify_agent.evidence`. It reads the pull request and the issue and posts two comments (the full evidence on the pull request, a short summary on the issue). It is never given to the test container or the throwaway app. |
 | `ANTHROPIC_API_KEY` | The fix client container | A key with the owner's spending limit (M0-6). | The client container. The client sends it to the sandbox inside the conversation request, so the agent can reach it in memory. See `docs/spikes/S2a-fixer-openhands.md`. |
