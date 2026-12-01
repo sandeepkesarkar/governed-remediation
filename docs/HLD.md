@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 0.13 (draft for review) |
-| Date | 2026-11-18 |
+| Version | 0.14 (working design: built through M2, later milestones draft) |
+| Date | 2026-12-01 |
 | Owner | Sandeep Kesarkar |
 | Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. The living detail is in `docs/PLAN.md`. |
 
@@ -43,7 +43,7 @@ AI models are starting to find software vulnerabilities much faster than teams c
 
 This section has five diagrams. The mermaid source of the two pictures is in `docs/images/src/`; `make diagrams` renders the SVGs from it. Dashed boxes and lines mark what is planned (M4) or from M3 and is not built. Task status is in `docs/PLAN.md`. The diagrams show the design, not the current build.
 
-This section has five diagrams: the steps as a continuous loop, the local architecture in Docker, the components and how they connect, the end-to-end workflow with its decision points, and one fix followed step by step. Section 6 has the ticket states and section 12 has the AWS layout.
+The five diagrams are: the steps as a continuous loop, the local architecture in Docker, the components and how they connect, the end-to-end workflow with its decision points, and one fix followed step by step. Section 6 has the ticket states and section 12 has the AWS layout.
 
 ### The loop at a glance
 
@@ -670,7 +670,7 @@ Working time is about three hours a day, built by the owner with AI coding assis
 | Which IP addresses go on the allowlist | M5 |
 | Processor type for Fargate, since images are built on Apple silicon | M5 |
 | GitHub Pro or a public repo, for branch protection | M6 |
-| **Pre-publication checklist.** The tree is copied into a fresh public repo as one clean commit (task M2-4b). Status as of 2026-11-18: | |
+| **Pre-publication checklist.** The tree was copied into a fresh public repo as one clean commit (task M2-4b, cutover `bb6d868`, 2026-11-19). The repository is public. The checks below ran before that copy. Status as of 2026-12-01: | |
 | LICENSE file at the repo root (MIT, own code). `app/LICENSE` is untouched. | Done (M2-4b-prep) |
 | Secrets scan: `make scan-secrets` (gitleaks, pinned, MIT licence, in a labelled container). Allowlist by exact path, scoped to the rule IDs that fired: the five fake-key files and 20 files of upstream tests, sample data and source, all listed in `app/PROVENANCE.md`. Clean. A planted fake secret outside `app/` still fails the scan, and so does a different rule inside an allowlisted file. | Done (M2-4b-prep, owner decision 2026-11-18) |
 | No Semgrep rule text and no SARIF files are tracked (checked: no `.sarif` file, no scan output, no rule message text; the reader never keeps it) | Done (M2-4b-prep) |

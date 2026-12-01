@@ -5,7 +5,7 @@ FILTER      := label=$(LABEL_KEY)=$(LABEL_VALUE)
 # Images pulled from a registry carry no label. They are listed here and removed by name.
 PULLED      := spikes/pulled-images.txt
 
-.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify deploy deploy-dry-run test-deploy test-py-network
+.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify deploy deploy-dry-run test-deploy test-py-network check-doc-headers test-doc-headers
 
 help:
 	@echo "make list       Show everything labelled $(LABEL_KEY)=$(LABEL_VALUE)"
@@ -25,6 +25,8 @@ help:
 	@echo "make fix        Step fix (PAID, caps \$$1 and 40 steps): OpenHands fixes issue 3, a script opens the pull request"
 	@echo "make check-banned-terms  Banned-terms search on tracked files, app/ excluded (terms in .banned-terms.local)"
 	@echo "make test-banned-terms  Test the banned-terms check (uses temporary terms files)"
+	@echo "make check-doc-headers  Fails if a tracked doc's body changed on this branch and its header did not (BASE=origin/main)"
+	@echo "make test-doc-headers  Test the header check (uses a throwaway git repo under out/)"
 	@echo "make fix-publish-saved  Publish the run saved in out/fix (no model call). Checks the saved run first"
 	@echo "make test-isolation  Test the isolation check of the fix step (starts small containers, some built to fail)"
 	@echo "make verify    Step verify (no model call): evidence for a fix pull request (PR=13), posted as one comment on it"
@@ -154,6 +156,14 @@ check-banned-terms:
 
 test-banned-terms:
 	@tests/banned-terms-test.sh
+
+# Header check (plan M2-14): docs/PLAN.md, docs/HLD.md, docs/ENVIRONMENT.md and specs/*.md must have a changed
+# Version, Date or "Last updated" line whenever their body changed on this branch. Compares with origin/main.
+check-doc-headers:
+	@scripts/check-doc-headers.sh
+
+test-doc-headers:
+	@tests/doc-headers-test.sh
 
 # The isolation check that scripts/fix.sh runs on the sandbox and client containers.
 test-isolation:

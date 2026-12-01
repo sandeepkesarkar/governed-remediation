@@ -26,7 +26,7 @@ Each step is one `make` target. Run `make help` for the full list. The common on
 - `make fix-dry-run`, `make fix`, `make fix-publish-saved`: the fix step. `make fix` is **paid**. Run the dry run first.
 - `make verify PR=<n>`: mechanical evidence for a fix pull request, posted as one comment. No model call.
 - `make deploy-dry-run`, `make deploy CONFIRM_SWAP=yes`: deploy and confirm. The second one **replaces the running app** and closes the issue only if the checks pass. Run the dry run first. No model call, no rollback.
-- `make test`, `make check-banned-terms`, `make scan-secrets`: the checks.
+- `make test`, `make check-banned-terms`, `make check-doc-headers`, `make scan-secrets`: the checks.
 - `make down`, `make clean-all`: stop the app, remove everything labelled for this project.
 
 Tokens and keys are named in [`.env.example`](.env.example) and explained in [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md).
