@@ -61,8 +61,11 @@ remote=$(git remote get-url origin 2>/dev/null) || die "no git remote named orig
 repo=$(printf '%s' "$remote" | sed -e 's#^git@github.com:##' -e 's#^https://github.com/##' -e 's#\.git$##')
 
 # Our own Python tooling runs in the pinned container. The token goes in by name only, and only where it is needed.
-py() {   # no token. PYNET puts it on one network (the login check must reach the throwaway app).
-  docker run --rm --label "$LABEL" ${PYNET:+--network "$PYNET"} -e PYTHONDONTWRITEBYTECODE=1 \
+py() {   # no token. "--net NAME" as the first two arguments puts this one call on that network (the login check
+         # must reach the throwaway app). Not a variable: in sh, one set in front of a function call can stay set.
+  _net=""
+  if [ "${1:-}" = --net ]; then _net=$2; shift 2; fi
+  docker run --rm --label "$LABEL" ${_net:+--network "$_net"} -e PYTHONDONTWRITEBYTECODE=1 \
     -v "$PWD/agents:/repo/agents:ro" -v "$PWD/$D:/repo/$D" -w /repo "$PY_IMAGE" python -m "$@"
 }
 pyt() {  # with the GitHub token
@@ -160,7 +163,7 @@ if [ "$SCOPE_OK" = 1 ]; then
     docker run -d --name "$APPC" --label "$LABEL" --network "$NET" --network-alias juice-shop-prod \
       --cap-drop ALL --security-opt no-new-privileges --memory 1g --pids-limit 512 "$IMAGE" >/dev/null \
       || die "cannot start the throwaway app"
-    PYNET="$NET" py agents.verify_agent.login_check --out "$D/login-check.json" --wait 120 2>&1 | sed 's/^/verify: /'
+    py --net "$NET" agents.verify_agent.login_check --out "$D/login-check.json" --wait 120 2>&1 | sed 's/^/verify: /'
     docker network inspect "$NET" >/dev/null 2>&1 || die "the exploit network disappeared"
     if [ "$(sed -n 's/.*"status": *\([0-9a-z]*\).*/\1/p' "$D/login-check.json" 2>/dev/null)" != null ]; then
       EXPLOIT_NETWORK="$NET" EXPLOIT_APP="$APPC" scripts/exploit.sh --out "$D/exploit.json"

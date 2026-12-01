@@ -5,7 +5,7 @@ FILTER      := label=$(LABEL_KEY)=$(LABEL_VALUE)
 # Images pulled from a registry carry no label. They are listed here and removed by name.
 PULLED      := spikes/pulled-images.txt
 
-.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify deploy deploy-dry-run test-deploy
+.PHONY: help list clean-all diagrams build-app up down check-up test-up scan test test-scan scan-secrets ticket exploit test-network-isolation build-fixer-client fix fix-dry-run check-banned-terms test-banned-terms test-isolation fix-publish-saved verify deploy deploy-dry-run test-deploy test-py-network
 
 help:
 	@echo "make list       Show everything labelled $(LABEL_KEY)=$(LABEL_VALUE)"
@@ -31,6 +31,7 @@ help:
 	@echo "make deploy-dry-run  Step deploy without the swap: build main, check a throwaway (health, scan, exploit)"
 	@echo "make deploy     Step deploy and confirm: refuses unless CONFIRM_SWAP=yes. Then REPLACES the live app, re-checks it, closes issue 3"
 	@echo "make test-deploy     Test the deploy script with fakes (no container, no network)"
+	@echo "make test-py-network  Test that py() in the deploy and verify scripts keeps a network to one call (no container)"
 	@echo "make test       Run the Python tests with coverage (at least 90 percent)"
 	@echo "make scan-secrets  Secrets scan of the tracked files (gitleaks, path allowlist in .gitleaks.toml)"
 	@echo "make test-scan  Test the failure cases of the scan step (runs Semgrep three times)"
@@ -180,3 +181,7 @@ deploy-dry-run:
 
 test-deploy:
 	@tests/deploy-test.sh
+
+# py() in scripts/deploy.sh and scripts/verify.sh: a network is given to one call and never carried to the next.
+test-py-network:
+	@tests/py-network-test.sh
