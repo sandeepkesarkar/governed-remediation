@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.14 (working design: built through M2, later milestones draft) |
-| Date | 2026-12-01 |
+| Version | 0.15 (working design: built through M2, M2.5 and later milestones draft) |
+| Date | 2026-12-14 |
 | Owner | Sandeep Kesarkar |
-| Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. The living detail is in `docs/PLAN.md`. |
+| Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. M2.5 (2026-12-03 decisions, spec in `specs/M2.5-scan-fix.md`) replaces the single vendored app with one standalone scan and fix container, pointed at any repo by URL and branch; this document describes that design, and `app/` is still in the tree until M2.5-2. The living detail is in `docs/PLAN.md`. |
 
 This document is the basis for later development. Each numbered design section is meant to become one or more specs (for example in SpecKit). Items marked **(assumption)** or **(unverified)** must be settled by the spikes in `docs/PLAN.md` before the specs that depend on them are written.
 
@@ -23,7 +23,8 @@ AI models are starting to find software vulnerabilities much faster than teams c
 
 ### Goals for v1
 
-- Run the full loop on AWS against one deliberately vulnerable app.
+- Run the full loop on AWS against one target app. The target is whatever repo the scan and fix container is pointed at. The demo target is the upstream OWASP Juice Shop, which is deliberately vulnerable.
+- Make scan and fix one standalone container with two commands. It takes a git URL and a branch, and nothing from this repo (M2.5).
 - Accept findings from any source in SARIF format, not only the built-in scanners.
 - Prove each fix three ways: the scanner no longer reports it, a new regression test passes, and a scripted attack that worked before now fails.
 - Keep a human as the only one who can merge.
@@ -35,7 +36,8 @@ AI models are starting to find software vulnerabilities much faster than teams c
 - No staging environment. There is one environment, called production.
 - No automatic merge, ever, in v1.
 - No automatic fixing of live-scan (DAST) findings. Those create tickets and verify fixes.
-- No multi-repo operation. Section 14 shows how it would work, on paper only.
+- No batch or looping logic over many repos inside the tool. More repos means more containers (section 14).
+- No ticket store other than GitHub Issues, and no read-only token mode.
 - No pausing of agents when the infrastructure is down (later phase).
 - CloudBees CI is a later phase (section 15).
 
@@ -73,12 +75,15 @@ The loop is built and proven on one Mac first, with everything in containers. AW
 
 ![Local architecture: a Mac running Docker, with GitHub, the human approver and the model API outside it](images/architecture-local.svg)
 
+**The container boundary (M2.5).** Scan and fix are two commands of one container image. Each takes a repo URL and a branch, clones the target itself, and has no local-directory input. They are decoupled from this repo and from each other: `fix` needs only an open GitHub issue, so it works whether or not `scan` ever ran, and `scan` needs nothing from `fix`. The target application is whatever that repo builds. It is reached by URL, not vendored. To run against several repos, start several containers (section 14). The spec is `specs/M2.5-scan-fix.md`.
+
 What runs where:
 
 | Piece | Where | Purpose | From |
 |---|---|---|---|
-| Juice Shop: production | Container, port on `127.0.0.1` only | The running app that gets scanned, attacked and redeployed | M1 |
-| Juice Shop: pull request build | Throwaway container | Lets the verify step test and attack a fix before the merge | M2 |
+| Scan and fix container | One image, two commands (`scan`, `fix`), started by hand | Clones the target repo by `--repo-url` and `--branch`. `scan` makes issues. `fix` confirms, fixes, verifies, then opens the pull request. | M2.5 (planned) |
+| Target application: production | Container, port on `127.0.0.1` only | The running target app (built from the repo the container is pointed at) that gets scanned, attacked and redeployed | M1 |
+| Target application: pull request build | Throwaway container | Lets the verify step test and attack a fix before the merge | M2 |
 | Scanners | Containers | Semgrep, Trivy and ZAP, writing SARIF to the output folder | M1 |
 | Exploit runner | Container | Runs the hand-written attack scripts | M1 |
 | Test runner | Container | Runs the app tests and the new regression test | M2 |
@@ -93,7 +98,7 @@ What runs where:
 
 Local safety rules:
 
-- Nothing from Juice Shop is installed on the Mac. It runs only in containers.
+- Nothing from the target app (Juice Shop, for the demo) is installed on the Mac. It runs only in containers.
 - Every published port is bound to `127.0.0.1`, so nothing else on the network can reach the vulnerable app.
 - Every container, image, volume and network carries the label `project=governed-remediation`, and one command removes all of them.
 - The fixer never uses the unsandboxed runtime. It gets the model key and, later, a narrow GitHub token (the three tokens in use today are in `docs/ENVIRONMENT.md`). It gets no AWS credentials and no other folders from the Mac.
@@ -188,8 +193,8 @@ flowchart TD
   end
 
   subgraph FIX["Stage 3: Fix by the OpenHands fixer"]
-    C1["Write the fix and a regression test under app/"]
-    C2["Open a draft pull request"]
+    C1["Confirm the flaw still applies, then write the fix and a regression test under the cloned target repo"]
+    C2["Verify, then open a pull request with the reproduction evidence"]
   end
 
   subgraph VERIFY["Stage 4: Verify"]
@@ -290,7 +295,8 @@ sequenceDiagram
 
 | Component | Choice | Runs on |
 |---|---|---|
-| Target app | OWASP Juice Shop v20.0.0 (MIT), vendored under `app/` | Fargate |
+| Scan and fix container | One image, two commands, `--repo-url` and `--branch` only (M2.5) | Docker locally, then GitHub Actions |
+| Target app | Whatever repo the container is pointed at. The demo target is OWASP Juice Shop (MIT), reached by URL. Until M2.5-2 a vendored v20.0.0 copy is still under `app/`. | Fargate |
 | Code scan (SAST) | Semgrep Community Edition | Jenkins |
 | Dependency and infrastructure scan | Trivy | Jenkins |
 | Live scan (DAST) | OWASP ZAP | Jenkins, against production |
@@ -305,8 +311,8 @@ sequenceDiagram
 
 ## 5. Production environment
 
-- **Shape:** one Juice Shop container as an ECS Fargate service behind an Application Load Balancer.
-- **Access:** only a short allowlist of IP addresses can reach it. Juice Shop is deliberately vulnerable and must never be open to the internet.
+- **Shape:** one container of the target app (the demo target is Juice Shop) as an ECS Fargate service behind an Application Load Balancer.
+- **Access:** only a short allowlist of IP addresses can reach it. The demo target is deliberately vulnerable and must never be open to the internet.
 - **Address:** HTTPS on a delegated subdomain of `<your-domain>`, for example `app.gr.<your-domain>` and `jenkins.gr.<your-domain>`. The subdomain gives an encrypted Jenkins login and an address that does not change between sessions.
 - **Lifetime:** created at the start of a working session and destroyed at the end.
 - **Deploys:** rolling replace with a health check. If the new version fails the check, the service rolls back to the previous image.
@@ -353,6 +359,8 @@ stateDiagram-v2
   dismissed --> [*]
 ```
 
+**M2.5 labels.** The scan and fix container uses two labels, set by the `fix` command itself through the GitHub API (no separate workflow): `fixing` while a run works on the issue, and `fix-failed` when a run stops without a pull request. `fixing` is also the duplicate-run guard: a run against an issue already labelled `fixing` exits without acting. `fix` needs only an open issue, so a hand-written issue works as well as one `scan` made. The issue closes when the human merges the fix pull request. There is no deploy or confirm step in M2.5. The labels in the table above are the target for M4 and are not replaced.
+
 ### Rules
 
 - **Auto-fix allowlist (initial):** injection flaws, hard-coded secrets, and dependency upgrades. Everything else goes to `needs-human`.
@@ -368,7 +376,7 @@ Each agent role has its own GitHub App with the minimum permissions.
 | Agent | Reads | Writes | Cannot |
 |---|---|---|---|
 | Ticket agent | Scan results in S3, issues | Issues, labels, board | Touch code or pull requests |
-| Fixer | Repo, the assigned issue | A branch and a draft pull request, changes under `app/` only | Approve, merge, or change files outside `app/` |
+| Fixer | The cloned target repo, the assigned issue | A branch and a pull request, changes under the cloned target repo only | Approve, merge, or change anything outside the cloned target repo |
 | Security reviewer | Pull request diff, the finding | Pull request comments | Push code, approve, merge |
 | Scope reviewer | Pull request diff | Pull request comments | Push code, approve, merge |
 
@@ -392,7 +400,10 @@ OpenHands (https://github.com/OpenHands/openhands) is the open-source AI coding 
 ### Fixer
 
 - Built on OpenHands (see above).
-- Triggered by the `agent-fix` label.
+- Triggered by the `agent-fix` label in the target design. In M2.5 it is the `fix` command, started by hand against one open issue.
+- **Order in M2.5:** confirm the flaw still applies to the current code, attempt the fix, verify it worked, then open the pull request with that evidence. The pull request is not opened before the fix is verified.
+- **Evidence:** every pull request carries reproduction evidence: a runnable script when one can be generated reliably, otherwise verbose documentation of the issue and the fix.
+- **Cost cap:** $1 per run by default (the cap proven in M2-7), configurable higher by whoever runs it. A run that reaches the cap stops and opens no pull request.
 - Makes the smallest change that closes the finding.
 - **Must add a regression test** for every code fix. The test fails on the old code and passes on the new code.
 - **One pull request per code finding.** Dependency upgrades are grouped into one pull request.
@@ -421,14 +432,14 @@ OpenHands (https://github.com/OpenHands/openhands) is the open-source AI coding 
 
 ### Pull request pipeline
 
-1. Build the app image.
+1. Build the target app image.
 2. Run a subset of the app's tests plus the new regression test.
 3. Run Semgrep and Trivy.
-4. Run the path guard: fail if an agent-authored pull request touches anything outside `app/`.
+4. Run the path guard: fail if an agent-authored pull request touches anything other than files under the cloned target repo that the fixer is allowed to change (not, for example, the repo's own pipeline files).
 5. Start the built image in a throwaway container on Jenkins and run the exploit script for the targeted finding against it. The attack must fail. This shows the human an exploit result before the merge. Production is checked again after the deploy.
 6. Report one required status check and post the evidence comment on the pull request.
 
-**Gate rule:** Juice Shop has hundreds of intentional findings, so "zero findings" is not usable. The check fails if the targeted finding is still present, or if the change introduces any new high or critical finding.
+**Gate rule:** a deliberately vulnerable target such as Juice Shop has hundreds of intentional findings, so "zero findings" is not usable. The check fails if the targeted finding is still present, or if the change introduces any new high or critical finding.
 
 ### Main pipeline (after a human merges)
 
@@ -448,7 +459,9 @@ A fix counts as verified only when all of these hold:
 | Regression test | Fails | Passes |
 | Exploit script | Attack succeeds against production | Attack fails against production |
 
-- Exploit scripts are written by hand during development, one per curated finding (3 to 5 to start). Agents do not write exploits.
+- "Production" is a container running whatever repo the scan and fix container is pointed at. Locally it is on `127.0.0.1`. On AWS it is the Fargate service.
+- Exploit scripts for the curated findings are written by hand during development, one per finding (3 to 5 to start).
+- **M2.5 reproduction evidence.** For each fix pull request, the `fix` command may generate a reproduction script when it can do so reliably, and otherwise writes verbose documentation of the issue and the fix (`specs/M2.5-scan-fix.md`, section 5). Such a script is evidence for that pull request. It is not part of the curated exploit suite, and it may target only containers this tool starts.
 - A manifest maps each exploit script to the finding it proves.
 - The same exploit suite runs after every deploy, so the "before" result comes from the deploy that preceded the fix.
 - Candidate curated findings **(assumption, confirm from the first scans):** a SQL injection in login, a hard-coded secret, a vulnerable npm dependency, and a reflected cross-site scripting flaw.
@@ -491,7 +504,8 @@ A full MAESTRO threat model follows once the fixer works.
 | Prompt injection through code comments, issue text or scan output | All of it is treated as untrusted. Path guard, minimal permissions, no secrets in the fixer's reach, human merge. |
 | Agent weakens tests, adds a dependency, or edits the pipeline | Scope reviewer, path guard, CODEOWNERS, gate rule |
 | Stolen or over-scoped agent credentials | One app per role, short-lived credentials, model-invoke-only AWS role |
-| The vulnerable app is attacked | IP allowlist, no useful task role, destroyed after each session |
+| One broad token in M2.5 | Accepted in v1: one full read and write GitHub token, on the assumption the tester owns the repo they point the tool at. It is kept in a local `.env`, never printed or logged, and the human still merges. |
+| The target app (a container pointed at whatever repo is configured) is attacked | Loopback only locally. On AWS: IP allowlist, no useful task role, destroyed after each session |
 | Runaway cost or agent loops | Per-run and daily caps, two-attempt limit, budget alerts, kill switch |
 | A "fix" that only hides the finding from the scanner | Regression test and exploit script must also pass |
 
@@ -513,7 +527,7 @@ flowchart LR
   subgraph ACC["Dedicated AWS account, US East"]
     subgraph SES["Session stack: created and destroyed each session"]
       ALB["Load balancer"]
-      APP["Juice Shop on Fargate"]
+      APP["Target app on Fargate"]
       JEN["Jenkins on EC2"]
     end
     subgraph BASE["Base stack: permanent"]
@@ -581,20 +595,27 @@ Planning figure: **about $3.70 per fix** (a $3 fixer run plus reviews). Prompt c
 | Light development | 15 | about $56 | about $80 |
 | Heavy development | 40 | about $149 | about $170 |
 
-**Agreed starting caps:** $5 per fixer run, $10 per day, and an AWS budget of $150 a month with alerts at 50, 80 and 100 percent. Revisit after the spike measurements.
+**M2.5 local cap:** $1 per run by default, configurable higher (the cap proven in M2-7).
+
+**Agreed starting caps for the AWS stage:** $5 per fixer run, $10 per day, and an AWS budget of $150 a month with alerts at 50, 80 and 100 percent. Revisit after the spike measurements.
 
 The local stage costs only model usage, since nothing runs on AWS until milestone M5.
 
 GitHub Actions minutes are free for public repositories. Private repositories have a monthly free allowance **(unverified amount)**.
 
-## 14. Multi-repo design (on paper)
+## 14. Multi-repo design
 
-- The agent workflows are written as reusable workflows from the start.
-- A second application repo would add a thin caller workflow and one config file (allowlist, caps, scan settings).
-- The three GitHub Apps would be installed across the organization.
-- Each repo keeps its own tickets, board and evidence prefix. A central view would aggregate the metrics.
+Decided 2026-12-03. Built in M2.5 (planned, not yet built).
 
-v1 keeps everything in one repo and does not build this.
+- **One container handles one repo.** The container takes `--repo-url` and `--branch`, clones the target itself, and works only on that clone.
+- **More repos means more containers.** Start one container per repo. The tool has no batch mode and no loop over repos.
+- **Nothing is shared between containers.** Each has its own token, its own cost cap and its own logs, namespaced by run ID and repo name and kept local to the container (no mount). Sharing across repos waits for the memory feature (M4).
+- **Each repo keeps its own tickets.** The ticket store is GitHub Issues in the target repo. A central view of the four metrics is not built.
+- **No fork in the logic.** There is no local-directory path, so one code path serves a repo on GitHub and a test repo alike.
+- **One token with full read and write**, on the assumption the tester owns the repo they point the tool at. There is no read-only mode in v1.
+- **The same pattern on AWS** is the open design question for M3 and M5: reusable workflows and GitHub Apps installed across an organization were the earlier idea and are not built.
+
+The spec is `specs/M2.5-scan-fix.md`.
 
 ## 15. Future phase: CloudBees CI
 
@@ -609,7 +630,7 @@ The repo is public, in the owner's personal GitHub account. The cutover from the
 
 ```
 governed-remediation/
-  app/                  Juice Shop source (the only place agents may change)
+  app/                  Juice Shop source, vendored for M0 to M2. Slated for removal once M2.5-6 lands (task M2.5-2). From M2.5 the target is a repo reached by URL, not a folder here.
   infra/                CDK app in Python (base and session stacks)
   jenkins/              Jenkinsfile, configuration as code, image build
   .github/workflows/    ticket agent, fixer, reviewers (reusable workflows)
@@ -652,6 +673,7 @@ The full plan, with tasks, the spike register and status, is in `docs/PLAN.md`. 
 | M0 | Setup | Repo exists, rules and plan are committed, the clean-up command works |
 | M1 | Local spikes | Juice Shop, the scanners, an exploit and the OpenHands fixer are each proven in containers |
 | M2 | Local thin slice | One finding goes through the whole loop on the Mac with a real pull request |
+| M2.5 | Independent scan and fix containers | `scan` and `fix` run as one standalone container, pointed at any repo by a git URL and branch, decoupled from this repo and from each other |
 | M3 | Real parts in the loop | Jenkins in Docker replaces the scripts, the fixer and reviewers run in GitHub Actions on Bedrock |
 | M4 | Strengthen | Full ticket handling, dispatcher, 3 to 5 findings, failure path, evidence |
 | M5 | AWS hosting | The loop runs against production on AWS, created and destroyed per session |
@@ -679,6 +701,7 @@ Working time is about three hours a day, built by the owner with AI coding assis
 | `.env` is not tracked, and `.env.example` has names only | Done (M2-4b-prep) |
 | Every README link resolves | Done (M2-4b-prep) |
 | The nine bundled JS files under `app/frontend/src/assets/private/` that name authors but state no licence: keep exactly as upstream ships them (owner decision, 2026-11-18) | Done (decided) |
+| `app/` itself is retired in M2.5-2, after M2.5-6. The rows above that name `app/` are accurate for M2 and stay as history. | M2.5-2 |
 | CloudBees CI trial access | M7 |
 
 ## 20. Price sources

@@ -3,12 +3,12 @@ title: Governed-Remediation workflow loop (design view). Dashed = planned (M4), 
 ---
 flowchart TD
   START(["Starts with a session, a deploy or a new SARIF report"])
-  N1["1. Scan<br/>Jenkins: code and live app"]
+  N1["1. Scan<br/>Optional, its own command, needs no fix<br/>Jenkins: code and live app (planned)"]
   N2["2. Create tickets<br/>Ticket agent, one per file, line and CWE<br/>Ticket store: GitHub Issues"]
   N3["3. Triage<br/>Verdict comment: real, likely false positive, needs a human<br/>planned (M4)"]
-  N4["4. Fix<br/>OpenHands fixer agent"]
+  N4["4. Fix<br/>Own command, needs only an open issue<br/>Confirm, fix, verify, then the pull request"]
   N5["5. Review and verify<br/>Reviewer agents and Jenkins"]
-  N6["6. Approve and merge<br/>Human only"]
+  N6["6. Approve and merge<br/>Human only<br/>Merging closes the issue in M2.5"]
   N7["7. Deploy<br/>Today: make deploy, a script run by hand<br/>Jenkins is planned (from M3)"]
   N8["8. Confirm<br/>Same command: exploit fails, scan is clean"]
   N9["9. Issue closes<br/>make deploy closes it after a passed confirm<br/>Known risk: a closing keyword in a merged PR body<br/>closes it earlier, no check yet"]
