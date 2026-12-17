@@ -47,6 +47,7 @@ If a rule here conflicts with a request, stop and ask the owner.
 - One branch and one pull request per task. Branch name: `task/<task-id>-<short-name>`.
 - Put the task ID in the commit message and the pull request title.
 - Small commits. Never push to `main`. Never force-push.
+- Before opening a pull request, run your own code-review feature on the diff. Fix anything cheap and uncontroversial in the same commit. For anything you don't fix, say so in the pull request body: what was found, where, and why it's left for the owner to decide.
 
 ## Tests
 
