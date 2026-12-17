@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.16 (working design: built through M2, M2.5 and later milestones draft) |
+| Version | 0.17 (working design: built through M2, M2.5 and later milestones draft) |
 | Date | 2026-12-17 |
 | Owner | Sandeep Kesarkar |
 | Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. M2.5 (2026-12-03 decisions, spec in `specs/M2.5-scan-fix.md`) replaces the single vendored app with one standalone scan and fix container, pointed at any repo by URL and branch; this document describes that design, and `app/` is still in the tree until M2.5-2. The living detail is in `docs/PLAN.md`. Updated 2026-12-17 (documentation only, nothing built): the M2.5 claim, the reproduction-evidence tag and the token row now follow the 2026-12-17 decisions in `specs/M2.5-scan-fix.md`. |
@@ -501,7 +501,7 @@ A full MAESTRO threat model follows once the fixer works.
 
 | Threat | Main defenses |
 |---|---|
-| Prompt injection through code comments, issue text or scan output | All of it is treated as untrusted. Path guard, minimal permissions, no secrets in the fixer's reach, human merge. |
+| Prompt injection through code comments, issue text or scan output | All of it is treated as untrusted. Path guard, minimal permissions, human merge. One accepted exception: M2.5 v1's GitHub token (next row), narrowed in v2. |
 | Agent weakens tests, adds a dependency, or edits the pipeline | Scope reviewer, path guard, CODEOWNERS, gate rule |
 | Stolen or over-scoped agent credentials | One app per role, short-lived credentials, model-invoke-only AWS role |
 | GitHub token scope in M2.5 | Phased: v1 ships with the tester's own token for their repo in the sandbox, a scoped fine-grained PAT recommended; v2 is a GitHub App any repo owner installs, minting a short-lived repo-scoped token per run; a zero-exposure design (sandbox never holds a write-capable token) and fork-then-operate (for repos the tester doesn't own) are later, separate goals. Never printed or logged in any phase, and the human still merges. |
@@ -612,7 +612,7 @@ Decided 2026-12-03. Built in M2.5 (planned, not yet built).
 - **Nothing is shared between containers.** Each has its own token, its own cost cap and its own logs, namespaced by run ID and repo name and kept local to the container (no mount). Sharing across repos waits for the memory feature (M4).
 - **Each repo keeps its own tickets.** The ticket store is GitHub Issues in the target repo. A central view of the four metrics is not built.
 - **No fork in the logic.** There is no local-directory path, so one code path serves a repo on GitHub and a test repo alike.
-- **One token with full read and write**, on the assumption the tester owns the repo they point the tool at. There is no read-only mode in v1.
+- **GitHub token, phased** (`specs/M2.5-scan-fix.md`, section 7): v1 ships with the tester's own token for their repo in the sandbox; v2 is a GitHub App any repo owner installs, minting a short-lived repo-scoped token per run; a zero-exposure design and fork-then-operate for repos the tester doesn't own are later, separate goals. No read-only mode in v1.
 - **The same pattern on AWS** is the open design question for M3 and M5: reusable workflows and GitHub Apps installed across an organization were the earlier idea and are not built.
 
 The spec is `specs/M2.5-scan-fix.md`.
