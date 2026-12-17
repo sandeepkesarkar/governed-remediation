@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 0.15 (working design: built through M2, M2.5 and later milestones draft) |
-| Date | 2026-12-14 |
+| Version | 0.16 (working design: built through M2, M2.5 and later milestones draft) |
+| Date | 2026-12-17 |
 | Owner | Sandeep Kesarkar |
-| Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. M2.5 (2026-12-03 decisions, spec in `specs/M2.5-scan-fix.md`) replaces the single vendored app with one standalone scan and fix container, pointed at any repo by URL and branch; this document describes that design, and `app/` is still in the tree until M2.5-2. The living detail is in `docs/PLAN.md`. |
+| Status | Design agreed in brainstorm, now partly built (as of 2026-12-01). M0 is done. The non-fixer spikes of M1 are done. M2, the local thin slice, is done: ticket, exploit, fix, verify, merge, and deploy and confirm. The fix step made three paid OpenHands runs ($0.3453 in total), and the human merged the resulting fix pull request (#13). The deploy and confirm step (M2-10) ran live on `main` at `21053ad` and closed issue #3 on 2026-12-01. Everything after M2 is still design. M2.5 (2026-12-03 decisions, spec in `specs/M2.5-scan-fix.md`) replaces the single vendored app with one standalone scan and fix container, pointed at any repo by URL and branch; this document describes that design, and `app/` is still in the tree until M2.5-2. The living detail is in `docs/PLAN.md`. Updated 2026-12-17 (documentation only, nothing built): the M2.5 claim, the reproduction-evidence tag and the token row now follow the 2026-12-17 decisions in `specs/M2.5-scan-fix.md`. |
 
 This document is the basis for later development. Each numbered design section is meant to become one or more specs (for example in SpecKit). Items marked **(assumption)** or **(unverified)** must be settled by the spikes in `docs/PLAN.md` before the specs that depend on them are written.
 
@@ -359,7 +359,7 @@ stateDiagram-v2
   dismissed --> [*]
 ```
 
-**M2.5 labels.** The scan and fix container uses two labels, set by the `fix` command itself through the GitHub API (no separate workflow): `fixing` while a run works on the issue, and `fix-failed` when a run stops without a pull request. `fixing` is also the duplicate-run guard: a run against an issue already labelled `fixing` exits without acting. `fix` needs only an open issue, so a hand-written issue works as well as one `scan` made. The issue closes when the human merges the fix pull request. There is no deploy or confirm step in M2.5. The labels in the table above are the target for M4 and are not replaced.
+**M2.5 claim and labels.** The scan and fix container's real claim on an issue is creating the branch `fix/issue-<N>` on the target repo through the GitHub API, the first thing fix does (`specs/M2.5-scan-fix.md`, section 4). Branch creation is atomic, so of two racing runs only one succeeds, and the same check catches an issue that already has an open fix pull request (its branch already exists). fix also sets two labels, now purely informational for a person browsing the issue list: `fixing` while a run works on the issue, and `fix-failed` when a run stops without a pull request, which also deletes the claimed branch and frees the issue for a later run. fix needs only an open issue, so a hand-written issue works as well as one scan made. The issue closes when the human merges the fix pull request. There is no deploy or confirm step in M2.5. The labels in the table above are the target for M4 and are not replaced.
 
 ### Rules
 
@@ -461,7 +461,7 @@ A fix counts as verified only when all of these hold:
 
 - "Production" is a container running whatever repo the scan and fix container is pointed at. Locally it is on `127.0.0.1`. On AWS it is the Fargate service.
 - Exploit scripts for the curated findings are written by hand during development, one per finding (3 to 5 to start).
-- **M2.5 reproduction evidence.** For each fix pull request, the `fix` command may generate a reproduction script when it can do so reliably, and otherwise writes verbose documentation of the issue and the fix (`specs/M2.5-scan-fix.md`, section 5). Such a script is evidence for that pull request. It is not part of the curated exploit suite, and it may target only containers this tool starts.
+- **M2.5 reproduction evidence.** For each fix pull request, the `fix` command may generate a reproduction script when it can do so reliably, and otherwise writes verbose documentation of the issue and the fix (`specs/M2.5-scan-fix.md`, section 5). Such a script is evidence for that pull request. It is not part of the curated exploit suite, and it may target only containers this tool starts. The pull request also carries a verification tag, `verified-by-script` or `verified-by-doc-review` (`specs/M2.5-scan-fix.md`, section 5), so the human approver can see how the fix was confirmed.
 - A manifest maps each exploit script to the finding it proves.
 - The same exploit suite runs after every deploy, so the "before" result comes from the deploy that preceded the fix.
 - Candidate curated findings **(assumption, confirm from the first scans):** a SQL injection in login, a hard-coded secret, a vulnerable npm dependency, and a reflected cross-site scripting flaw.
@@ -504,7 +504,7 @@ A full MAESTRO threat model follows once the fixer works.
 | Prompt injection through code comments, issue text or scan output | All of it is treated as untrusted. Path guard, minimal permissions, no secrets in the fixer's reach, human merge. |
 | Agent weakens tests, adds a dependency, or edits the pipeline | Scope reviewer, path guard, CODEOWNERS, gate rule |
 | Stolen or over-scoped agent credentials | One app per role, short-lived credentials, model-invoke-only AWS role |
-| One broad token in M2.5 | Accepted in v1: one full read and write GitHub token, on the assumption the tester owns the repo they point the tool at. It is kept in a local `.env`, never printed or logged, and the human still merges. |
+| GitHub token scope in M2.5 | Phased: v1 ships with the tester's own token for their repo in the sandbox, a scoped fine-grained PAT recommended; v2 is a GitHub App any repo owner installs, minting a short-lived repo-scoped token per run; a zero-exposure design (sandbox never holds a write-capable token) and fork-then-operate (for repos the tester doesn't own) are later, separate goals. Never printed or logged in any phase, and the human still merges. |
 | The target app (a container pointed at whatever repo is configured) is attacked | Loopback only locally. On AWS: IP allowlist, no useful task role, destroyed after each session |
 | Runaway cost or agent loops | Per-run and daily caps, two-attempt limit, budget alerts, kill switch |
 | A "fix" that only hides the finding from the scanner | Regression test and exploit script must also pass |
